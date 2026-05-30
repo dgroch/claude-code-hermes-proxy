@@ -1,0 +1,2 @@
+#!/command/with-contenv sh
+exec s6-log n5 s10000000 t '!gzip -q' /opt/data/logs/ccproxy-stream

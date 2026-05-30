@@ -1,0 +1,36 @@
+# systemd unit for ccproxy-stream (alternative to the s6 deployment).
+#
+# Install:
+#   sudo cp deploy/systemd/ccproxy-stream.service /etc/systemd/system/
+#   # edit User, WorkingDirectory, ExecStart paths, and Environment= lines
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ccproxy-stream
+#
+# Logs:  journalctl -u ccproxy-stream -f
+
+[Unit]
+Description=Warm singleton Claude Code proxy (Hermes / Telegram backend)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hermes
+# Directory containing server.py / ccproxy_server.py:
+WorkingDirectory=/opt/data/services/ccproxy-stream
+# HOME must point at the user whose Claude Code auth you want to use:
+Environment=HOME=/opt/data
+Environment=PROXY_PORT=8766
+Environment=CCPROXY_CLAUDE_MODEL=opus
+Environment=CCPROXY_ADVERTISED_MODEL=claude-opus-4-8
+Environment=CCPROXY_AVAILABLE_MODELS=claude-opus-4-8,claude-sonnet-4,claude-haiku-4-5
+# Safe default. Set to "full" only on a trusted machine (see README security):
+Environment=CCPROXY_CLAUDE_TOOLS_MODE=chat
+Environment=CCPROXY_CLAUDE_FULL_SETTINGS=/opt/data/services/ccproxy-stream/claude-full-settings.json
+# Point this at your venv's python:
+ExecStart=/opt/hermes/.venv/bin/python -m uvicorn ccproxy_server:app --host 0.0.0.0 --port 8766 --log-level warning
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

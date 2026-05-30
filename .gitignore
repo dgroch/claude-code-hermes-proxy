@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local environment / secrets — NEVER commit these
+.env
+.env.*
+*.local
+git-credentials*
+auth.json
+credentials.json
+token*.json
+
+# Logs
+*.log
+logs/
+current
+
+# OS
+.DS_Store

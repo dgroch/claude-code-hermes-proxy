@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/opt/data/.env)",
+      "Read(/opt/data/**/.env)",
+      "Read(/opt/data/**/.env.*)",
+      "Read(/opt/data/**/auth.json)",
+      "Read(/opt/data/**/auth.yaml)",
+      "Read(/opt/data/**/auth.yml)",
+      "Read(/opt/data/**/credentials.json)",
+      "Read(/opt/data/**/credentials.yaml)",
+      "Read(/opt/data/**/credentials.yml)",
+      "Read(/opt/data/**/token.json)",
+      "Read(/opt/data/**/tokens.json)",
+      "Read(/opt/data/.claude/**)",
+      "Read(/opt/data/profiles/**/.claude/**)",
+      "Read(/opt/data/profiles/**/.env)",
+      "Read(/opt/data/profiles/**/auth.json)",
+      "Bash(*.env*)",
+      "Bash(*auth.json*)",
+      "Bash(*credentials*)",
+      "Bash(*token*)",
+      "Bash(*secret*)",
+      "Bash(*rm -rf / *)",
+      "Bash(*rm -rf /opt/data*)",
+      "Bash(*chmod -R 777*)",
+      "Bash(*chown -R root*)"
+    ]
+  }
+}

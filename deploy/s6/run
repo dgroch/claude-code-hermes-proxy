@@ -1,0 +1,70 @@
+#!/command/with-contenv sh
+# s6-supervised Claude Code Proxy on :8766 with HTTP health watchdog.
+set -e
+SCRIPT_DIR=/opt/data/services/ccproxy-stream
+CWD=/opt/data/services/ccproxy-stream
+PORT=8766
+export HOME=/opt/data
+export USER=hermes
+export LOGNAME=hermes
+export CCPROXY_CLAUDE_MODEL=opus
+export CCPROXY_ADVERTISED_MODEL=claude-opus-4-8
+export CCPROXY_AVAILABLE_MODELS=claude-opus-4-8,claude-sonnet-4,claude-haiku-4-5
+export CCPROXY_CLAUDE_TOOLS_MODE=full
+export CCPROXY_CLAUDE_FULL_SETTINGS=/opt/data/services/ccproxy-stream/claude-full-settings.json
+cd "$CWD"
+
+UVICORN_PID=""
+cleanup() {
+  [ -n "$UVICORN_PID" ] && kill -TERM "$UVICORN_PID" 2>/dev/null || true
+  wait
+  trap - EXIT TERM
+  exit "${1:-0}"
+}
+trap 'cleanup 143' TERM
+trap 'cleanup 0' EXIT
+
+echo "$(date -Is) starting uvicorn on :$PORT as hermes"
+PROXY_PORT="$PORT" /command/s6-setuidgid hermes /opt/hermes/.venv/bin/python -m uvicorn \
+  "ccproxy_server:app" \
+  --host 0.0.0.0 --port "$PORT" \
+  --app-dir "$SCRIPT_DIR" \
+  --log-level warning &
+UVICORN_PID=$!
+echo "$(date -Is) uvicorn pid=$UVICORN_PID"
+
+echo "$(date -Is) waiting for uvicorn to accept connections"
+READY=0
+for i in $(seq 1 30); do
+  if curl -sf --max-time 2 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  sleep 1
+done
+if [ "$READY" -ne 1 ]; then
+  echo "$(date -Is) startup timeout, exit 1 → s6 will restart"
+  kill -TERM "$UVICORN_PID" 2>/dev/null || true
+  exit 1
+fi
+echo "$(date -Is) uvicorn ready"
+
+FAILURES=0
+MAX_FAILURES=3
+while kill -0 "$UVICORN_PID" 2>/dev/null; do
+  sleep 5
+  if curl -sf --max-time 5 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then
+    FAILURES=0
+  else
+    FAILURES=$((FAILURES + 1))
+    echo "$(date -Is) health check FAILED ($FAILURES/$MAX_FAILURES)"
+    if [ "$FAILURES" -ge "$MAX_FAILURES" ]; then
+      echo "$(date -Is) unresponsive — killing uvicorn (pid $UVICORN_PID), s6 will restart us"
+      kill -TERM "$UVICORN_PID" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+done
+
+echo "$(date -Is) uvicorn exited unexpectedly, exit 1 → s6 will restart"
+exit 1
